@@ -12,7 +12,7 @@ using Xlfdll;
 [assembly: AssemblyConfiguration("")]
 [assembly: AssemblyCompany("Xlfdll Workstation")]
 [assembly: AssemblyProduct("Barefoot Media Helper")]
-[assembly: AssemblyCopyright("© 2018-2024 Xlfdll Workstation")]
+[assembly: AssemblyCopyright("© 2018-2026 Xlfdll Workstation")]
 [assembly: AssemblyTrademark("")]
 [assembly: AssemblyCulture("")]
 
