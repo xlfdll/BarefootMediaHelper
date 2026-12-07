@@ -1,8 +1,8 @@
-﻿using System.Linq;
-using System;
-using System.Windows.Controls;
-using System.Windows;
+﻿using System;
 using System.IO;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
 
 namespace BarefootMediaHelper
 {
@@ -25,7 +25,7 @@ namespace BarefootMediaHelper
             }
         }
 
-        private void SourceVideoFileNameTextBox_Drop(object sender, DragEventArgs e)
+        private void SourceFileNameTextBox_Drop(object sender, DragEventArgs e)
         {
             String[] files = e.Data.GetData(DataFormats.FileDrop) as String[];
             String[] supportedExtensions = new String[] { ".mp4", ".flv", ".mkv", ".avi" };
@@ -36,12 +36,12 @@ namespace BarefootMediaHelper
 
                 if (viewModel != null)
                 {
-                    viewModel.SourceVideoFileName = files[0];
+                    viewModel.SourceFileName = files[0];
                 }
             }
         }
 
-        private void NewClipVideoFileName_Drop(object sender, DragEventArgs e)
+        private void NewClipFileName_Drop(object sender, DragEventArgs e)
         {
             String[] files = e.Data.GetData(DataFormats.FileDrop) as String[];
             String[] supportedExtensions = new String[] { ".mp4", ".flv", ".mkv", ".avi" };
@@ -52,7 +52,7 @@ namespace BarefootMediaHelper
 
                 if (viewModel != null)
                 {
-                    viewModel.NewClipVideoFileName = files[0];
+                    viewModel.NewClipFileName = files[0];
                 }
             }
         }

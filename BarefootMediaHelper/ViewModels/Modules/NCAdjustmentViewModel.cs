@@ -1,8 +1,11 @@
 ﻿using System;
 using System.Collections.ObjectModel;
-using System.Runtime.CompilerServices;
+using System.IO;
+using System.Windows;
 
 using Microsoft.Win32;
+
+using MahApps.Metro.Controls.Dialogs;
 
 using Xlfdll.Windows.Presentation;
 
@@ -20,33 +23,33 @@ namespace BarefootMediaHelper
 
         public MainViewModel MainViewModel { get; }
 
-        private String _sourceVideoFileName;
+        private String _sourceFileName;
         private NCAdjustmentType _adjustmentType;
-        private String _newClipVideoFileName;
-        private String _outputVideoFileName;
+        private String _newClipFileName;
+        private String _outputFileName;
         private Int32 _selectedAdjustmentIndex;
         private TimeSpan _startPosition;
         private TimeSpan _endPosition;
 
-        public String SourceVideoFileName
+        public String SourceFileName
         {
-            get => _sourceVideoFileName;
-            set => SetField(ref _sourceVideoFileName, value);
+            get => _sourceFileName;
+            set => SetField(ref _sourceFileName, value);
         }
         public NCAdjustmentType AdjustmentType
         {
             get => _adjustmentType;
             set => SetField(ref _adjustmentType, value);
         }
-        public String NewClipVideoFileName
+        public String NewClipFileName
         {
-            get => _newClipVideoFileName;
-            set => SetField(ref _newClipVideoFileName, value);
+            get => _newClipFileName;
+            set => SetField(ref _newClipFileName, value);
         }
-        public String OutputVideoFileName
+        public String OutputFileName
         {
-            get => _outputVideoFileName;
-            set => SetField(ref _outputVideoFileName, value);
+            get => _outputFileName;
+            set => SetField(ref _outputFileName, value);
         }
         public Int32 SelectedAdjustmentIndex
         {
@@ -66,7 +69,7 @@ namespace BarefootMediaHelper
 
         public ObservableCollection<NCAdjustment> Adjustments { get; }
 
-        public RelayCommand<Object> BrowseSourceVideoFileCommand
+        public RelayCommand<Object> BrowseSourceFileCommand
             => new RelayCommand<Object>
             (
                 delegate
@@ -74,19 +77,19 @@ namespace BarefootMediaHelper
                     OpenFileDialog dialog = new OpenFileDialog()
                     {
                         Filter = "Supported Formats (*.mp4;*.flv;*.mkv;*.avi)|*.mp4;*.flv;*.mkv;*.avi|All Files (*.*)|*.*",
-                        InitialDirectory = String.IsNullOrEmpty(this.SourceVideoFileName)
+                        InitialDirectory = String.IsNullOrEmpty(this.SourceFileName)
                             ? Environment.GetFolderPath(Environment.SpecialFolder.Desktop)
                             : String.Empty,
-                        FileName = this.SourceVideoFileName
+                        FileName = this.SourceFileName
                     };
 
                     if (dialog.ShowDialog() == true)
                     {
-                        this.SourceVideoFileName = dialog.FileName;
+                        this.SourceFileName = dialog.FileName;
                     }
                 }
             );
-        public RelayCommand<Object> BrowseOutputVideoFileCommand
+        public RelayCommand<Object> BrowseOutputFileCommand
             => new RelayCommand<Object>
             (
                 delegate
@@ -94,15 +97,15 @@ namespace BarefootMediaHelper
                     SaveFileDialog dialog = new SaveFileDialog()
                     {
                         Filter = "Supported Formats (*.mp4;*.flv;*.mkv;*.avi)|*.mp4;*.flv;*.mkv;*.avi|All Files (*.*)|*.*",
-                        InitialDirectory = String.IsNullOrEmpty(this.OutputVideoFileName)
+                        InitialDirectory = String.IsNullOrEmpty(this.OutputFileName)
                             ? Environment.GetFolderPath(Environment.SpecialFolder.Desktop)
                             : String.Empty,
-                        FileName = this.OutputVideoFileName
+                        FileName = this.OutputFileName
                     };
 
                     if (dialog.ShowDialog() == true)
                     {
-                        this.OutputVideoFileName = dialog.FileName;
+                        this.OutputFileName = dialog.FileName;
                     }
                 }
             );
@@ -115,15 +118,15 @@ namespace BarefootMediaHelper
                     OpenFileDialog dialog = new OpenFileDialog()
                     {
                         Filter = "Supported Formats (*.mp4;*.flv;*.mkv;*.avi)|*.mp4;*.flv;*.mkv;*.avi|All Files (*.*)|*.*",
-                        InitialDirectory = String.IsNullOrEmpty(this.NewClipVideoFileName)
+                        InitialDirectory = String.IsNullOrEmpty(this.NewClipFileName)
                             ? Environment.GetFolderPath(Environment.SpecialFolder.Desktop)
                             : String.Empty,
-                        FileName = this.NewClipVideoFileName
+                        FileName = this.NewClipFileName
                     };
 
                     if (dialog.ShowDialog() == true)
                     {
-                        this.NewClipVideoFileName = dialog.FileName;
+                        this.NewClipFileName = dialog.FileName;
                     }
                 }
             );
@@ -140,7 +143,7 @@ namespace BarefootMediaHelper
                                 (
                                     this.AdjustmentType,
                                     this.StartPosition,
-                                    this.NewClipVideoFileName
+                                    this.NewClipFileName
                                 );
 
                                 this.Adjustments.Add(adjustment);
@@ -169,7 +172,7 @@ namespace BarefootMediaHelper
                     switch (this.AdjustmentType)
                     {
                         case NCAdjustmentType.InsertClip:
-                            return !String.IsNullOrEmpty(this.NewClipVideoFileName);
+                            return !String.IsNullOrEmpty(this.NewClipFileName);
                         case NCAdjustmentType.RemoveRange:
                             return this.EndPosition > this.StartPosition;
                         default:
@@ -206,14 +209,43 @@ namespace BarefootMediaHelper
         public RelayCommand<Object> StartCommand
             => new RelayCommand<Object>
             (
-                delegate
+                async delegate
                 {
+                    this.MainViewModel.IsBusy = true;
 
+                    ProgressDialogController controller = await this.MainViewModel.DialogCoordinator.ShowProgressAsync
+                        (this.MainViewModel, String.Empty, "Processing...");
+
+                    controller.SetIndeterminate();
+
+                    try
+                    {
+                        if (!File.Exists(this.SourceFileName))
+                        {
+                            throw new FileNotFoundException($"File not found: {this.SourceFileName}");
+                        }
+
+                        await NCAdjustmentHelper.ExecuteNCAdjustments
+                            (this.SourceFileName, this.OutputFileName, this.Adjustments);
+
+                        await controller.CloseAsync();
+
+                        await this.MainViewModel.DialogCoordinator.ShowMessageAsync
+                            (this.MainViewModel, String.Empty, "Operation completed.");
+                    }
+                    catch (Exception ex)
+                    {
+                        MessageBox.Show(App.Current.MainWindow, ex.Message, App.Current.MainWindow.Title, MessageBoxButton.OK, MessageBoxImage.Error);
+
+                        await controller.CloseAsync();
+                    }
+
+                    this.MainViewModel.IsBusy = false;
                 },
                 delegate
                 {
-                    return !String.IsNullOrEmpty(this.SourceVideoFileName)
-                        && !String.IsNullOrEmpty(this.OutputVideoFileName)
+                    return !String.IsNullOrEmpty(this.SourceFileName)
+                        && !String.IsNullOrEmpty(this.OutputFileName)
                         && this.Adjustments.Count > 0;
                 }
             );
